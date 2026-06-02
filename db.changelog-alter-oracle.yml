@@ -1,0 +1,1349 @@
+databaseChangeLog:
+  - changeSet:
+      id: tag-before-oracle-schema-fix-2026-04-21
+      author: Govind Sirsath
+      changes:
+        - tagDatabase:
+            tag: before-oracle-schema-fix-2026-04-21
+  - changeSet:
+      id: GS21042026-0001
+      author: Govind Sirsath
+      comment: Modify id from varchar2(50) to number(19,0) in emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_req_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: id_TMP
+                  type: NUMBER(19,0)
+        - update:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: id_TMP
+                  valueComputed: id
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: id
+        - renameColumn:
+            tableName: emandate_req_api_det
+            oldColumnName: id_TMP
+            newColumnName: id
+      rollback:
+        - modifyDataType:
+            tableName: emandate_req_api_det
+            columnName: id
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0002
+      author: Govind Sirsath
+      comment: Modify created_by from varchar2(50) to number(19,0) in emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_req_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: created_by_TMP
+                  type: NUMBER(19,0)
+        - update:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: created_by_TMP
+                  valueComputed: created_by
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: created_by
+        - renameColumn:
+            tableName: emandate_req_api_det
+            oldColumnName: created_by_TMP
+            newColumnName: created_by
+      rollback:
+        - modifyDataType:
+            tableName: emandate_req_api_det
+            columnName: created_by
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0003
+      author: Govind Sirsath
+      comment: Modify created_date from varchar2(50) to timestamp(6) in emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_req_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: created_date_TMP
+                  type: TIMESTAMP
+        - update:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: created_date_TMP
+                  valueComputed: created_date
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: created_date
+        - renameColumn:
+            tableName: emandate_req_api_det
+            oldColumnName: created_date_TMP
+            newColumnName: created_date
+      rollback:
+        - modifyDataType:
+            tableName: emandate_req_api_det
+            columnName: created_date
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0004
+      author: Govind Sirsath
+      comment: Modify is_active from varchar2(50) to number(10,0) in emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_req_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: is_active_TMP
+                  type: NUMBER(10,0)
+        - update:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: is_active_TMP
+                  valueComputed: is_active
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: is_active
+        - renameColumn:
+            tableName: emandate_req_api_det
+            oldColumnName: is_active_TMP
+            newColumnName: is_active
+      rollback:
+        - modifyDataType:
+            tableName: emandate_req_api_det
+            columnName: is_active
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0005
+      author: Govind Sirsath
+      comment: Modify modified_by from varchar2(50) to number(19,0) in emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_req_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: modified_by_TMP
+                  type: NUMBER(19,0)
+        - update:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: modified_by_TMP
+                  valueComputed: modified_by
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: modified_by
+        - renameColumn:
+            tableName: emandate_req_api_det
+            oldColumnName: modified_by_TMP
+            newColumnName: modified_by
+      rollback:
+        - modifyDataType:
+            tableName: emandate_req_api_det
+            columnName: modified_by
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0006
+      author: Govind Sirsath
+      comment: Modify modified_date from varchar2(50) to timestamp(6) in emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_req_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: modified_date_TMP
+                  type: TIMESTAMP
+        - update:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: modified_date_TMP
+                  valueComputed: modified_date
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: modified_date
+        - renameColumn:
+            tableName: emandate_req_api_det
+            oldColumnName: modified_date_TMP
+            newColumnName: modified_date
+      rollback:
+        - modifyDataType:
+            tableName: emandate_req_api_det
+            columnName: modified_date
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0007
+      author: Govind Sirsath
+      comment: Modify is_physical_mandate from varchar2(50) to number(1,0) in emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_req_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: is_physical_mandate_TMP
+                  type: NUMBER(1,0)
+        - update:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: is_physical_mandate_TMP
+                  valueComputed: is_physical_mandate
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: is_physical_mandate
+        - renameColumn:
+            tableName: emandate_req_api_det
+            oldColumnName: is_physical_mandate_TMP
+            newColumnName: is_physical_mandate
+      rollback:
+        - modifyDataType:
+            tableName: emandate_req_api_det
+            columnName: is_physical_mandate
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0008
+      author: Govind Sirsath
+      comment: Modify is_until_cancel from varchar2(50) to number(1,0) in emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_req_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: is_until_cancel_TMP
+                  type: NUMBER(1,0)
+        - update:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: is_until_cancel_TMP
+                  valueComputed: is_until_cancel
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: is_until_cancel
+        - renameColumn:
+            tableName: emandate_req_api_det
+            oldColumnName: is_until_cancel_TMP
+            newColumnName: is_until_cancel
+      rollback:
+        - modifyDataType:
+            tableName: emandate_req_api_det
+            columnName: is_until_cancel
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0009
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column loan_application_id to emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: emandate_req_api_det
+            - not:
+                columnExists:
+                  tableName: emandate_req_api_det
+                  columnName: loan_application_id
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: loan_application_id
+                  type: VARCHAR2(100 CHAR)
+      rollback:
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: loan_application_id
+  - changeSet:
+      id: GS21042026-0010
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column loan_process_id to emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: emandate_req_api_det
+            - not:
+                columnExists:
+                  tableName: emandate_req_api_det
+                  columnName: loan_process_id
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: loan_process_id
+                  type: VARCHAR2(100 CHAR)
+      rollback:
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: loan_process_id
+  - changeSet:
+      id: GS21042026-0011
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column product_type to emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: emandate_req_api_det
+            - not:
+                columnExists:
+                  tableName: emandate_req_api_det
+                  columnName: product_type
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: product_type
+                  type: VARCHAR2(100 CHAR)
+      rollback:
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: product_type
+  - changeSet:
+      id: GS21042026-0012
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column provider to emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: emandate_req_api_det
+            - not:
+                columnExists:
+                  tableName: emandate_req_api_det
+                  columnName: provider
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: provider
+                  type: VARCHAR2(100 CHAR)
+      rollback:
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: provider
+  - changeSet:
+      id: GS21042026-0013
+      author: Govind Sirsath
+      comment: Modify quick_invite from varchar2(50) to number(1,0) in emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_req_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: quick_invite_TMP
+                  type: NUMBER(1,0)
+        - update:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: quick_invite_TMP
+                  valueComputed: quick_invite
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: quick_invite
+        - renameColumn:
+            tableName: emandate_req_api_det
+            oldColumnName: quick_invite_TMP
+            newColumnName: quick_invite
+      rollback:
+        - modifyDataType:
+            tableName: emandate_req_api_det
+            columnName: quick_invite
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0014
+      author: Govind Sirsath
+      comment: Modify quick_invite_url from varchar2(50) to clob in emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_req_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: quick_invite_url_TMP
+                  type: CLOB
+        - update:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: quick_invite_url_TMP
+                  valueComputed: quick_invite_url
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: quick_invite_url
+        - renameColumn:
+            tableName: emandate_req_api_det
+            oldColumnName: quick_invite_url_TMP
+            newColumnName: quick_invite_url
+      rollback:
+        - modifyDataType:
+            tableName: emandate_req_api_det
+            columnName: quick_invite_url
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0015
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column request_time_stamp to emandate_req_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: emandate_req_api_det
+            - not:
+                columnExists:
+                  tableName: emandate_req_api_det
+                  columnName: request_time_stamp
+      changes:
+        - addColumn:
+            tableName: emandate_req_api_det
+            columns:
+              - column:
+                  name: request_time_stamp
+                  type: VARCHAR2(50 CHAR)
+      rollback:
+        - dropColumn:
+            tableName: emandate_req_api_det
+            columnName: request_time_stamp
+  - changeSet:
+      id: GS21042026-0016
+      author: Govind Sirsath
+      comment: Modify id from varchar2(50) to number(19,0) in emandate_status_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_status_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: id_TMP
+                  type: NUMBER(19,0)
+        - update:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: id_TMP
+                  valueComputed: id
+        - dropColumn:
+            tableName: emandate_status_api_det
+            columnName: id
+        - renameColumn:
+            tableName: emandate_status_api_det
+            oldColumnName: id_TMP
+            newColumnName: id
+      rollback:
+        - modifyDataType:
+            tableName: emandate_status_api_det
+            columnName: id
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0017
+      author: Govind Sirsath
+      comment: Modify created_by from varchar2(50) to number(19,0) in emandate_status_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_status_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: created_by_TMP
+                  type: NUMBER(19,0)
+        - update:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: created_by_TMP
+                  valueComputed: created_by
+        - dropColumn:
+            tableName: emandate_status_api_det
+            columnName: created_by
+        - renameColumn:
+            tableName: emandate_status_api_det
+            oldColumnName: created_by_TMP
+            newColumnName: created_by
+      rollback:
+        - modifyDataType:
+            tableName: emandate_status_api_det
+            columnName: created_by
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0018
+      author: Govind Sirsath
+      comment: Modify created_date from varchar2(50) to timestamp(6) in emandate_status_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_status_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: created_date_TMP
+                  type: TIMESTAMP
+        - update:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: created_date_TMP
+                  valueComputed: created_date
+        - dropColumn:
+            tableName: emandate_status_api_det
+            columnName: created_date
+        - renameColumn:
+            tableName: emandate_status_api_det
+            oldColumnName: created_date_TMP
+            newColumnName: created_date
+      rollback:
+        - modifyDataType:
+            tableName: emandate_status_api_det
+            columnName: created_date
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0019
+      author: Govind Sirsath
+      comment: Modify is_active from varchar2(50) to number(10,0) in emandate_status_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_status_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: is_active_TMP
+                  type: NUMBER(10,0)
+        - update:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: is_active_TMP
+                  valueComputed: is_active
+        - dropColumn:
+            tableName: emandate_status_api_det
+            columnName: is_active
+        - renameColumn:
+            tableName: emandate_status_api_det
+            oldColumnName: is_active_TMP
+            newColumnName: is_active
+      rollback:
+        - modifyDataType:
+            tableName: emandate_status_api_det
+            columnName: is_active
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0020
+      author: Govind Sirsath
+      comment: Modify modified_by from varchar2(50) to number(19,0) in emandate_status_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_status_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: modified_by_TMP
+                  type: NUMBER(19,0)
+        - update:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: modified_by_TMP
+                  valueComputed: modified_by
+        - dropColumn:
+            tableName: emandate_status_api_det
+            columnName: modified_by
+        - renameColumn:
+            tableName: emandate_status_api_det
+            oldColumnName: modified_by_TMP
+            newColumnName: modified_by
+      rollback:
+        - modifyDataType:
+            tableName: emandate_status_api_det
+            columnName: modified_by
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0021
+      author: Govind Sirsath
+      comment: Modify modified_date from varchar2(50) to timestamp(6) in emandate_status_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: emandate_status_api_det
+      changes:
+        - addColumn:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: modified_date_TMP
+                  type: TIMESTAMP
+        - update:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: modified_date_TMP
+                  valueComputed: modified_date
+        - dropColumn:
+            tableName: emandate_status_api_det
+            columnName: modified_date
+        - renameColumn:
+            tableName: emandate_status_api_det
+            oldColumnName: modified_date_TMP
+            newColumnName: modified_date
+      rollback:
+        - modifyDataType:
+            tableName: emandate_status_api_det
+            columnName: modified_date
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0022
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column acceptance_ref_no to emandate_status_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: emandate_status_api_det
+            - not:
+                columnExists:
+                  tableName: emandate_status_api_det
+                  columnName: acceptance_ref_no
+      changes:
+        - addColumn:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: acceptance_ref_no
+                  type: VARCHAR2(100 CHAR)
+      rollback:
+        - dropColumn:
+            tableName: emandate_status_api_det
+            columnName: acceptance_ref_no
+  - changeSet:
+      id: GS21042026-0023
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column enach_amount to emandate_status_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: emandate_status_api_det
+            - not:
+                columnExists:
+                  tableName: emandate_status_api_det
+                  columnName: enach_amount
+      changes:
+        - addColumn:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: enach_amount
+                  type: VARCHAR2(100 CHAR)
+      rollback:
+        - dropColumn:
+            tableName: emandate_status_api_det
+            columnName: enach_amount
+  - changeSet:
+      id: GS21042026-0024
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column mandate_ref_no to emandate_status_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: emandate_status_api_det
+            - not:
+                columnExists:
+                  tableName: emandate_status_api_det
+                  columnName: mandate_ref_no
+      changes:
+        - addColumn:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: mandate_ref_no
+                  type: VARCHAR2(100 CHAR)
+      rollback:
+        - dropColumn:
+            tableName: emandate_status_api_det
+            columnName: mandate_ref_no
+  - changeSet:
+      id: GS21042026-0025
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column request_time_stamp to emandate_status_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: emandate_status_api_det
+            - not:
+                columnExists:
+                  tableName: emandate_status_api_det
+                  columnName: request_time_stamp
+      changes:
+        - addColumn:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: request_time_stamp
+                  type: VARCHAR2(50 CHAR)
+      rollback:
+        - dropColumn:
+            tableName: emandate_status_api_det
+            columnName: request_time_stamp
+  - changeSet:
+      id: GS21042026-0026
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column status_desc to emandate_status_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: emandate_status_api_det
+            - not:
+                columnExists:
+                  tableName: emandate_status_api_det
+                  columnName: status_desc
+      changes:
+        - addColumn:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: status_desc
+                  type: VARCHAR2(200 CHAR)
+      rollback:
+        - dropColumn:
+            tableName: emandate_status_api_det
+            columnName: status_desc
+  - changeSet:
+      id: GS21042026-0027
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column trxn_no to emandate_status_api_det
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: emandate_status_api_det
+            - not:
+                columnExists:
+                  tableName: emandate_status_api_det
+                  columnName: trxn_no
+      changes:
+        - addColumn:
+            tableName: emandate_status_api_det
+            columns:
+              - column:
+                  name: trxn_no
+                  type: VARCHAR2(100 CHAR)
+      rollback:
+        - dropColumn:
+            tableName: emandate_status_api_det
+            columnName: trxn_no
+  - changeSet:
+      id: GS21042026-0028
+      author: Govind Sirsath
+      comment: Modify id from varchar2(50) to number(19,0) in req_res_audits
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_audits
+      changes:
+        - addColumn:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: id_TMP
+                  type: NUMBER(19,0)
+        - update:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: id_TMP
+                  valueComputed: id
+        - dropColumn:
+            tableName: req_res_audits
+            columnName: id
+        - renameColumn:
+            tableName: req_res_audits
+            oldColumnName: id_TMP
+            newColumnName: id
+      rollback:
+        - modifyDataType:
+            tableName: req_res_audits
+            columnName: id
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0029
+      author: Govind Sirsath
+      comment: Modify created_by from varchar2(50) to number(19,0) in req_res_audits
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_audits
+      changes:
+        - addColumn:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: created_by_TMP
+                  type: NUMBER(19,0)
+        - update:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: created_by_TMP
+                  valueComputed: created_by
+        - dropColumn:
+            tableName: req_res_audits
+            columnName: created_by
+        - renameColumn:
+            tableName: req_res_audits
+            oldColumnName: created_by_TMP
+            newColumnName: created_by
+      rollback:
+        - modifyDataType:
+            tableName: req_res_audits
+            columnName: created_by
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0030
+      author: Govind Sirsath
+      comment: Modify created_date from varchar2(50) to timestamp(6) in req_res_audits
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_audits
+      changes:
+        - addColumn:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: created_date_TMP
+                  type: TIMESTAMP
+        - update:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: created_date_TMP
+                  valueComputed: created_date
+        - dropColumn:
+            tableName: req_res_audits
+            columnName: created_date
+        - renameColumn:
+            tableName: req_res_audits
+            oldColumnName: created_date_TMP
+            newColumnName: created_date
+      rollback:
+        - modifyDataType:
+            tableName: req_res_audits
+            columnName: created_date
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0031
+      author: Govind Sirsath
+      comment: Modify is_active from varchar2(50) to number(10,0) in req_res_audits
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_audits
+      changes:
+        - addColumn:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: is_active_TMP
+                  type: NUMBER(10,0)
+        - update:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: is_active_TMP
+                  valueComputed: is_active
+        - dropColumn:
+            tableName: req_res_audits
+            columnName: is_active
+        - renameColumn:
+            tableName: req_res_audits
+            oldColumnName: is_active_TMP
+            newColumnName: is_active
+      rollback:
+        - modifyDataType:
+            tableName: req_res_audits
+            columnName: is_active
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0032
+      author: Govind Sirsath
+      comment: Modify modified_by from varchar2(50) to number(19,0) in req_res_audits
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_audits
+      changes:
+        - addColumn:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: modified_by_TMP
+                  type: NUMBER(19,0)
+        - update:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: modified_by_TMP
+                  valueComputed: modified_by
+        - dropColumn:
+            tableName: req_res_audits
+            columnName: modified_by
+        - renameColumn:
+            tableName: req_res_audits
+            oldColumnName: modified_by_TMP
+            newColumnName: modified_by
+      rollback:
+        - modifyDataType:
+            tableName: req_res_audits
+            columnName: modified_by
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0033
+      author: Govind Sirsath
+      comment: Modify modified_date from varchar2(50) to timestamp(6) in req_res_audits
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_audits
+      changes:
+        - addColumn:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: modified_date_TMP
+                  type: TIMESTAMP
+        - update:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: modified_date_TMP
+                  valueComputed: modified_date
+        - dropColumn:
+            tableName: req_res_audits
+            columnName: modified_date
+        - renameColumn:
+            tableName: req_res_audits
+            oldColumnName: modified_date_TMP
+            newColumnName: modified_date
+      rollback:
+        - modifyDataType:
+            tableName: req_res_audits
+            columnName: modified_date
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0034
+      author: Govind Sirsath
+      comment: Modify err_msg from varchar2(50) to clob in req_res_audits
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_audits
+      changes:
+        - addColumn:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: err_msg_TMP
+                  type: CLOB
+        - update:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: err_msg_TMP
+                  valueComputed: err_msg
+        - dropColumn:
+            tableName: req_res_audits
+            columnName: err_msg
+        - renameColumn:
+            tableName: req_res_audits
+            oldColumnName: err_msg_TMP
+            newColumnName: err_msg
+      rollback:
+        - modifyDataType:
+            tableName: req_res_audits
+            columnName: err_msg
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0035
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column loan_application_id to req_res_audits
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: req_res_audits
+            - not:
+                columnExists:
+                  tableName: req_res_audits
+                  columnName: loan_application_id
+      changes:
+        - addColumn:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: loan_application_id
+                  type: VARCHAR2(50)
+      rollback:
+        - dropColumn:
+            tableName: req_res_audits
+            columnName: loan_application_id
+  - changeSet:
+      id: GS21042026-0036
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column loan_process_id to req_res_audits
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: req_res_audits
+            - not:
+                columnExists:
+                  tableName: req_res_audits
+                  columnName: loan_process_id
+      changes:
+        - addColumn:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: loan_process_id
+                  type: VARCHAR2(50)
+      rollback:
+        - dropColumn:
+            tableName: req_res_audits
+            columnName: loan_process_id
+  - changeSet:
+      id: GS21042026-0037
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Add missing column request_type to req_res_audits
+      preConditions:
+        - onFail: MARK_RAN
+          and:
+            - tableExists:
+                tableName: req_res_audits
+            - not:
+                columnExists:
+                  tableName: req_res_audits
+                  columnName: request_type
+      changes:
+        - addColumn:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: request_type
+                  type: VARCHAR2(200)
+                  constraints:
+                    nullable: false
+      rollback:
+        - dropColumn:
+            tableName: req_res_audits
+            columnName: request_type
+  - changeSet:
+      id: GS21042026-0038
+      author: Govind Sirsath
+      comment: Modify log_id from varchar2(50) to number(19,0) in req_res_audits
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_audits
+      changes:
+        - addColumn:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: log_id_TMP
+                  type: NUMBER(19,0)
+        - update:
+            tableName: req_res_audits
+            columns:
+              - column:
+                  name: log_id_TMP
+                  valueComputed: log_id
+        - dropColumn:
+            tableName: req_res_audits
+            columnName: log_id
+        - renameColumn:
+            tableName: req_res_audits
+            oldColumnName: log_id_TMP
+            newColumnName: log_id
+      rollback:
+        - modifyDataType:
+            tableName: req_res_audits
+            columnName: log_id
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0039
+      author: Govind Sirsath
+      comment: Modify id from varchar2(50) to number(19,0) in req_res_logs
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_logs
+      changes:
+        - addColumn:
+            tableName: req_res_logs
+            columns:
+              - column:
+                  name: id_TMP
+                  type: NUMBER(19,0)
+        - update:
+            tableName: req_res_logs
+            columns:
+              - column:
+                  name: id_TMP
+                  valueComputed: id
+        - dropColumn:
+            tableName: req_res_logs
+            columnName: id
+        - renameColumn:
+            tableName: req_res_logs
+            oldColumnName: id_TMP
+            newColumnName: id
+      rollback:
+        - modifyDataType:
+            tableName: req_res_logs
+            columnName: id
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0040
+      author: Govind Sirsath
+      comment: Modify enc_req from varchar2(50) to clob in req_res_logs
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_logs
+      changes:
+        - addColumn:
+            tableName: req_res_logs
+            columns:
+              - column:
+                  name: enc_req_TMP
+                  type: CLOB
+        - update:
+            tableName: req_res_logs
+            columns:
+              - column:
+                  name: enc_req_TMP
+                  valueComputed: enc_req
+        - dropColumn:
+            tableName: req_res_logs
+            columnName: enc_req
+        - renameColumn:
+            tableName: req_res_logs
+            oldColumnName: enc_req_TMP
+            newColumnName: enc_req
+      rollback:
+        - modifyDataType:
+            tableName: req_res_logs
+            columnName: enc_req
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0041
+      author: Govind Sirsath
+      comment: Modify enc_resp from varchar2(50) to clob in req_res_logs
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_logs
+      changes:
+        - addColumn:
+            tableName: req_res_logs
+            columns:
+              - column:
+                  name: enc_resp_TMP
+                  type: CLOB
+        - update:
+            tableName: req_res_logs
+            columns:
+              - column:
+                  name: enc_resp_TMP
+                  valueComputed: enc_resp
+        - dropColumn:
+            tableName: req_res_logs
+            columnName: enc_resp
+        - renameColumn:
+            tableName: req_res_logs
+            oldColumnName: enc_resp_TMP
+            newColumnName: enc_resp
+      rollback:
+        - modifyDataType:
+            tableName: req_res_logs
+            columnName: enc_resp
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0042
+      author: Govind Sirsath
+      comment: Modify header from varchar2(50) to clob in req_res_logs
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_logs
+      changes:
+        - addColumn:
+            tableName: req_res_logs
+            columns:
+              - column:
+                  name: header_TMP
+                  type: CLOB
+        - update:
+            tableName: req_res_logs
+            columns:
+              - column:
+                  name: header_TMP
+                  valueComputed: header
+        - dropColumn:
+            tableName: req_res_logs
+            columnName: header
+        - renameColumn:
+            tableName: req_res_logs
+            oldColumnName: header_TMP
+            newColumnName: header
+      rollback:
+        - modifyDataType:
+            tableName: req_res_logs
+            columnName: header
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0043
+      author: Govind Sirsath
+      comment: Modify req from varchar2(50) to clob in req_res_logs
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_logs
+      changes:
+        - addColumn:
+            tableName: req_res_logs
+            columns:
+              - column:
+                  name: req_TMP
+                  type: CLOB
+        - update:
+            tableName: req_res_logs
+            columns:
+              - column:
+                  name: req_TMP
+                  valueComputed: req
+        - dropColumn:
+            tableName: req_res_logs
+            columnName: req
+        - renameColumn:
+            tableName: req_res_logs
+            oldColumnName: req_TMP
+            newColumnName: req
+      rollback:
+        - modifyDataType:
+            tableName: req_res_logs
+            columnName: req
+            newDataType: VARCHAR2(50)
+  - changeSet:
+      id: GS21042026-0044
+      author: Govind Sirsath
+      comment: Modify resp from varchar2(50) to clob in req_res_logs
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: req_res_logs
+      changes:
+        - addColumn:
+            tableName: req_res_logs
+            columns:
+              - column:
+                  name: resp_TMP
+                  type: CLOB
+        - update:
+            tableName: req_res_logs
+            columns:
+              - column:
+                  name: resp_TMP
+                  valueComputed: resp
+        - dropColumn:
+            tableName: req_res_logs
+            columnName: resp
+        - renameColumn:
+            tableName: req_res_logs
+            oldColumnName: resp_TMP
+            newColumnName: resp
+      rollback:
+        - modifyDataType:
+            tableName: req_res_logs
+            columnName: resp
+            newDataType: VARCHAR2(50)

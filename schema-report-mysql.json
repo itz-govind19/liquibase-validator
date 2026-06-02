@@ -1,0 +1,8 @@
+[
+  {"table":"audit_data_log","column":"plain_request_data","found":"mediumtext","expected":"longtext"},
+  {"table":"audit_data_log","column":"plain_response_data","found":"mediumtext","expected":"longtext"},
+  {"table":"audit_data_log","column":"request_data","found":"mediumtext","expected":"longtext"},
+  {"table":"audit_data_log","column":"request_header_data","found":"mediumtext","expected":"longtext"},
+  {"table":"audit_data_log","column":"response_data","found":"mediumtext","expected":"longtext"},
+  {"table":"audit_data_log","column":"response_header_data","found":"mediumtext","expected":"longtext"}
+]

@@ -1,0 +1,121 @@
+databaseChangeLog:
+  - changeSet:
+      id: tag-before-schema-fix-2026-04-23
+      author: Govind Sirsath
+      changes:
+        - tagDatabase:
+            tag: before-schema-fix-2026-04-23
+  - changeSet:
+      id: GS23042026-0001
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Modify plain_request_data column to LONGTEXT in audit_data_log table
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: audit_data_log
+      changes:
+        - modifyDataType:
+            tableName: audit_data_log
+            columnName: plain_request_data
+            newDataType: LONGTEXT
+      rollback:
+        - modifyDataType:
+            tableName: audit_data_log
+            columnName: plain_request_data
+            newDataType: TEXT
+  - changeSet:
+      id: GS23042026-0002
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Modify plain_response_data column to LONGTEXT in audit_data_log table
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: audit_data_log
+      changes:
+        - modifyDataType:
+            tableName: audit_data_log
+            columnName: plain_response_data
+            newDataType: LONGTEXT
+      rollback:
+        - modifyDataType:
+            tableName: audit_data_log
+            columnName: plain_response_data
+            newDataType: TEXT
+  - changeSet:
+      id: GS23042026-0003
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Modify request_data column to LONGTEXT in audit_data_log table
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: audit_data_log
+      changes:
+        - modifyDataType:
+            tableName: audit_data_log
+            columnName: request_data
+            newDataType: LONGTEXT
+      rollback:
+        - modifyDataType:
+            tableName: audit_data_log
+            columnName: request_data
+            newDataType: TEXT
+  - changeSet:
+      id: GS23042026-0004
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Modify request_header_data column to LONGTEXT in audit_data_log table
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: audit_data_log
+      changes:
+        - modifyDataType:
+            tableName: audit_data_log
+            columnName: request_header_data
+            newDataType: LONGTEXT
+      rollback:
+        - modifyDataType:
+            tableName: audit_data_log
+            columnName: request_header_data
+            newDataType: TEXT
+  - changeSet:
+      id: GS23042026-0005
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Modify response_data column to LONGTEXT in audit_data_log table
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: audit_data_log
+      changes:
+        - modifyDataType:
+            tableName: audit_data_log
+            columnName: response_data
+            newDataType: LONGTEXT
+      rollback:
+        - modifyDataType:
+            tableName: audit_data_log
+            columnName: response_data
+            newDataType: TEXT
+  - changeSet:
+      id: GS23042026-0006
+      author: Govind Sirsath
+      runOnChange: false
+      comment: Modify response_header_data column to LONGTEXT in audit_data_log table
+      preConditions:
+        - onFail: MARK_RAN
+          tableExists:
+            tableName: audit_data_log
+      changes:
+        - modifyDataType:
+            tableName: audit_data_log
+            columnName: response_header_data
+            newDataType: LONGTEXT
+      rollback:
+        - modifyDataType:
+            tableName: audit_data_log
+            columnName: response_header_data
+            newDataType: TEXT
