@@ -43,6 +43,13 @@
             <version>0.10.2</version>
         </dependency>
 
+        <!-- Liquibase Core -->
+        <dependency>
+            <groupId>org.liquibase</groupId>
+            <artifactId>liquibase-core</artifactId>
+            <version>4.27.0</version>
+        </dependency>
+
         <!-- Jackson - read/write JSON report -->
         <dependency>
             <groupId>com.fasterxml.jackson.core</groupId>
