@@ -179,6 +179,10 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
                 if (foundType.equals("char") && expectedType.startsWith("enum")) {
                     if (isActualEnumColumn(table.getName(), column.getName())) return;
                 }
+                // Oracle: FLOAT is stored as NUMBER internally — verify actual type
+                if (!isMysql && foundType.equals("number") && expectedType.startsWith("float")) {
+                    if (isActualFloatColumn(table.getName(), column.getName())) return;
+                }
                 if (columnSize > 0 && (foundType.contains("varchar") || foundType.contains("char") || foundType.contains("nvarchar"))) {
                     foundType = foundType + "(" + columnSize + ")";
                 }
@@ -277,6 +281,26 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
         rs.close();
         ps.close();
         return result;
+    }
+
+    private boolean isActualFloatColumn(String tableName, String columnName) {
+        try {
+            PreparedStatement ps = connection.prepareStatement(
+                    "SELECT DATA_TYPE FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = UPPER(?) AND COLUMN_NAME = UPPER(?)");
+            ps.setString(1, tableName);
+            ps.setString(2, columnName);
+            ResultSet rs = ps.executeQuery();
+            boolean result = false;
+            if (rs.next()) {
+                // Oracle stores FLOAT as "FLOAT" in DATA_TYPE, NUMBER as "NUMBER"
+                result = "FLOAT".equalsIgnoreCase(rs.getString("DATA_TYPE"));
+            }
+            rs.close();
+            ps.close();
+            return result;
+        } catch (Exception e) {
+            return false;
+        }
     }
 
     @Override
