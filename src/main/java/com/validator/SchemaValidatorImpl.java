@@ -22,6 +22,7 @@ import org.hibernate.tool.schema.spi.SchemaManagementException;
 
 import java.lang.reflect.Method;
 import java.sql.Connection;
+import java.sql.DatabaseMetaData;
 import java.sql.PreparedStatement;
 import java.sql.ResultSet;
 import java.util.*;
@@ -31,18 +32,6 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
     private static final String COLUMN_DEFINITIONS_CLASS = "org.hibernate.tool.schema.internal.ColumnDefinitions";
     private static final String HAS_MATCHING_TYPE_METHOD = "hasMatchingType";
     private static final String HAS_MATCHING_LENGTH_METHOD = "hasMatchingLength";
-    private static final String TABLE_MISSING = "TABLE";
-    private static final String MISSING = "MISSING";
-    private static final String EXISTS = "EXISTS";
-    private static final String LENGTH_SUFFIX = "_LENGTH";
-    private static final String PRECISION_SUFFIX = "_PRECISION";
-    private static final String SCALE_SUFFIX = "_SCALE";
-    private static final String NULLABLE_SUFFIX = "_NULLABLE";
-    private static final String SEQUENCE_TABLE = "SEQUENCE";
-    private static final String INCREMENT_SUFFIX = "_INCREMENT";
-    private static final String START_SUFFIX = "_START";
-    private static final String TRUE_VALUE = "TRUE";
-    private static final String FALSE_VALUE = "FALSE";
 
     private final List<SchemaMismatch> mismatches = new ArrayList<>();
     private final Set<String> ignored;
@@ -81,12 +70,11 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
     }
 
     public List<SchemaMismatch> getMismatches() {
-        // Remove column-level mismatches for tables that are entirely missing
-        mismatches.removeIf(m -> !TABLE_MISSING.equals(m.getColumn()) && missingTables.contains(m.getTable()));
+        mismatches.removeIf(m -> m.getMismatchType() != MismatchType.TABLE_MISSING && missingTables.contains(m.getTable()));
         return mismatches;
     }
 
-    public Set<String> getMissingTable() {
+    public Set<String> getMissingTables() {
         return missingTables;
     }
 
@@ -114,11 +102,11 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
         if (msg != null && msg.contains("missing table")) {
             String tableName = msg.replaceAll(".*\\[(.+?)\\].*", "$1");
             if (missingTables.add(tableName)) {
-                mismatches.add(new SchemaMismatch(tableName, TABLE_MISSING, MISSING, EXISTS));
+                mismatches.add(new SchemaMismatch(tableName, null, "MISSING", "EXISTS", MismatchType.TABLE_MISSING));
             }
         } else if (msg != null && msg.contains("missing column")) {
             String detail = msg.replaceAll(".*\\[(.+?)\\].*", "$1");
-            mismatches.add(new SchemaMismatch(detail, detail, MISSING, EXISTS));
+            mismatches.add(new SchemaMismatch(detail, detail, "MISSING", "EXISTS", MismatchType.COLUMN_MISSING));
         } else {
             throw e;
         }
@@ -131,30 +119,30 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
 
         for (Table table : namespace.getTables()) {
             if (!contributableMatcher.matches(table)) continue;
-            System.out.println("table Name:: "+ table.getQualifiedTableName());
+            System.out.println("table Name:: " + table.getQualifiedTableName());
+
             TableInformation tableInfo;
             try {
                 tableInfo = databaseInformation.getTableInformation(table.getQualifiedTableName());
             } catch (Exception e) {
                 if (missingTables.add(table.getName())) {
-                    mismatches.add(new SchemaMismatch(table.getName(), TABLE_MISSING, MISSING, EXISTS));
+                    mismatches.add(new SchemaMismatch(table.getName(), null, "MISSING", "EXISTS", MismatchType.TABLE_MISSING));
                 }
                 continue;
             }
             if (tableInfo == null) {
                 if (missingTables.add(table.getName())) {
-                    mismatches.add(new SchemaMismatch(table.getName(), TABLE_MISSING, MISSING, EXISTS));
+                    mismatches.add(new SchemaMismatch(table.getName(), null, "MISSING", "EXISTS", MismatchType.TABLE_MISSING));
                 }
                 continue;
             }
 
             for (Column column : table.getColumns()) {
-                // Skip column validation for tables already marked as missing
                 if (missingTables.contains(table.getName())) break;
 
                 ColumnInformation columnInfo = tableInfo.getColumn(Identifier.toIdentifier(column.getQuotedName()));
                 if (columnInfo == null) {
-                    mismatches.add(new SchemaMismatch(table.getName(), column.getName(), MISSING, EXISTS));
+                    mismatches.add(new SchemaMismatch(table.getName(), column.getName(), "MISSING", "EXISTS", MismatchType.COLUMN_MISSING));
                     continue;
                 }
                 String key = table.getName() + "." + column.getName();
@@ -164,6 +152,14 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
                 validateColumnLength(table, column, columnInfo, metadata, dialect);
                 validateColumnNullability(table, column, columnInfo);
                 validateColumnPrecisionScale(table, column, columnInfo, metadata, dialect);
+            }
+
+            // Validate constraints for existing tables
+            if (!missingTables.contains(table.getName())) {
+                validatePrimaryKey(table);
+                validateForeignKeys(table);
+                validateUniqueConstraints(table);
+                validateIndexes(table);
             }
         }
     }
@@ -175,18 +171,20 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
                 String foundType = columnInfo.getTypeName().toLowerCase();
                 String expectedType = column.getSqlType(metadata).toLowerCase();
                 int columnSize = columnInfo.getColumnSize();
-                // JDBC may report types differently — verify actual column type from DB metadata
-                if (foundType.equals("char") && expectedType.startsWith("enum")) {
+
+                // MySQL JDBC reports ENUM as char — verify
+                if (isMysql && foundType.equals("char") && expectedType.startsWith("enum")) {
                     if (isActualEnumColumn(table.getName(), column.getName())) return;
                 }
-                // Oracle: FLOAT is stored as NUMBER internally — verify actual type
+                // Oracle: FLOAT reported as NUMBER — verify
                 if (!isMysql && foundType.equals("number") && expectedType.startsWith("float")) {
                     if (isActualFloatColumn(table.getName(), column.getName())) return;
                 }
+
                 if (columnSize > 0 && (foundType.contains("varchar") || foundType.contains("char") || foundType.contains("nvarchar"))) {
                     foundType = foundType + "(" + columnSize + ")";
                 }
-                mismatches.add(new SchemaMismatch(table.getName(), column.getName(), foundType, expectedType));
+                mismatches.add(new SchemaMismatch(table.getName(), column.getName(), foundType, expectedType, MismatchType.TYPE_MISMATCH));
             }
         } catch (Exception e) {
             throw new RuntimeException("Error validating column type for " + table.getName() + "." + column.getName() + ": " + e.getMessage(), e);
@@ -197,9 +195,10 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
         try {
             boolean matches = (boolean) hasMatchingLengthMethod.invoke(null, column, columnInfo, metadata, dialect);
             if (!matches) {
-                mismatches.add(new SchemaMismatch(table.getName(), column.getName() + LENGTH_SUFFIX,
+                mismatches.add(new SchemaMismatch(table.getName(), column.getName(),
                         columnInfo.getTypeName().toLowerCase() + "(" + columnInfo.getColumnSize() + ")",
-                        column.getSqlType(metadata).toLowerCase()));
+                        column.getSqlType(metadata).toLowerCase(),
+                        MismatchType.LENGTH_MISMATCH));
             }
         } catch (Exception e) {
             throw new RuntimeException("Error validating column length for " + table.getName() + "." + column.getName() + ": " + e.getMessage(), e);
@@ -214,14 +213,16 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
         int actualScale = columnInfo.getDecimalDigits();
 
         if (expectedPrecision != null && expectedPrecision != actualPrecision) {
-            mismatches.add(new SchemaMismatch(table.getName(), column.getName() + PRECISION_SUFFIX,
+            mismatches.add(new SchemaMismatch(table.getName(), column.getName(),
                     columnInfo.getTypeName().toLowerCase() + "(" + actualPrecision + "," + actualScale + ")",
-                    column.getSqlType(metadata).toLowerCase()));
+                    column.getSqlType(metadata).toLowerCase(),
+                    MismatchType.PRECISION_MISMATCH));
         }
         if (expectedScale != null && expectedScale != actualScale) {
-            mismatches.add(new SchemaMismatch(table.getName(), column.getName() + SCALE_SUFFIX,
+            mismatches.add(new SchemaMismatch(table.getName(), column.getName(),
                     columnInfo.getTypeName().toLowerCase() + "(" + actualPrecision + "," + actualScale + ")",
-                    column.getSqlType(metadata).toLowerCase()));
+                    column.getSqlType(metadata).toLowerCase(),
+                    MismatchType.SCALE_MISMATCH));
         }
     }
 
@@ -229,58 +230,211 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
         boolean columnNullable = column.isNullable();
         TruthValue dbNullable = columnInfo.getNullable();
         if (columnNullable != (dbNullable == TruthValue.TRUE) && dbNullable != TruthValue.UNKNOWN) {
-            mismatches.add(new SchemaMismatch(table.getName(), column.getName() + NULLABLE_SUFFIX,
-                    dbNullable.toString(), columnNullable ? TRUE_VALUE : FALSE_VALUE));
+            String foundNullable = (dbNullable == TruthValue.TRUE) ? "true" : "false";
+            String expectedNullable = columnNullable ? "true" : "false";
+            mismatches.add(new SchemaMismatch(table.getName(), column.getName(),
+                    foundNullable, expectedNullable, MismatchType.NULLABLE_MISMATCH));
         }
     }
+
+    // ==================== CONSTRAINT VALIDATION ====================
+
+    private void validatePrimaryKey(Table table) {
+        try {
+            org.hibernate.mapping.PrimaryKey pk = table.getPrimaryKey();
+            if (pk == null) return;
+
+            Set<String> expectedPkCols = new LinkedHashSet<>();
+            for (Column col : pk.getColumns()) expectedPkCols.add(col.getName().toUpperCase());
+
+            Set<String> actualPkCols = getExistingPrimaryKeyColumns(table.getName());
+
+            if (actualPkCols.isEmpty()) {
+                String cols = String.join(",", expectedPkCols);
+                mismatches.add(new SchemaMismatch(table.getName(), cols,
+                        "MISSING", cols, MismatchType.PRIMARY_KEY_MISSING));
+            } else if (!actualPkCols.equals(expectedPkCols)) {
+                mismatches.add(new SchemaMismatch(table.getName(),
+                        String.join(",", expectedPkCols),
+                        String.join(",", actualPkCols),
+                        String.join(",", expectedPkCols),
+                        MismatchType.PRIMARY_KEY_COLUMN_MISMATCH));
+            }
+        } catch (Exception e) {
+            // Skip
+        }
+    }
+
+    private void validateForeignKeys(Table table) {
+        try {
+            Map<String, FkInfo> existingFks = getExistingForeignKeyDetails(table.getName());
+            for (org.hibernate.mapping.ForeignKey fk : table.getForeignKeys().values()) {
+                if (fk.getName() == null) continue;
+                String fkNameUpper = fk.getName().toUpperCase();
+
+                if (!existingFks.containsKey(fkNameUpper)) {
+                    // FK name not found — check if an equivalent constraint exists by columns + referenced table
+                    String expectedCols = fk.getColumns().stream()
+                            .map(c -> c.getName().toUpperCase()).collect(java.util.stream.Collectors.joining(","));
+                    String expectedRefTable = fk.getReferencedTable() != null ? fk.getReferencedTable().getName().toUpperCase() : "";
+
+                    boolean equivalentExists = existingFks.values().stream().anyMatch(existing ->
+                            existing.fkColumns.equalsIgnoreCase(expectedCols)
+                                    && existing.refTable.equalsIgnoreCase(expectedRefTable));
+
+                    if (!equivalentExists) {
+                        String fkCols = fk.getColumns().stream()
+                                .map(Column::getName).collect(java.util.stream.Collectors.joining(","));
+                        String refTable = fk.getReferencedTable() != null ? fk.getReferencedTable().getName() : "unknown";
+                        mismatches.add(new SchemaMismatch(table.getName(), fk.getName(),
+                                "MISSING", refTable + "(" + fkCols + ")", MismatchType.FOREIGN_KEY_MISSING));
+                    }
+                } else {
+                    // FK exists by name — check columns match
+                    FkInfo actual = existingFks.get(fkNameUpper);
+                    String expectedCols = fk.getColumns().stream()
+                            .map(c -> c.getName().toUpperCase()).collect(java.util.stream.Collectors.joining(","));
+                    if (!actual.fkColumns.equalsIgnoreCase(expectedCols)) {
+                        mismatches.add(new SchemaMismatch(table.getName(), fk.getName(),
+                                actual.fkColumns, expectedCols, MismatchType.FOREIGN_KEY_COLUMN_MISMATCH));
+                    }
+                    // Check referenced table
+                    if (fk.getReferencedTable() != null) {
+                        String expectedRef = fk.getReferencedTable().getName().toUpperCase();
+                        if (!actual.refTable.equalsIgnoreCase(expectedRef)) {
+                            mismatches.add(new SchemaMismatch(table.getName(), fk.getName(),
+                                    actual.refTable, expectedRef, MismatchType.FOREIGN_KEY_REFERENCE_MISMATCH));
+                        }
+                    }
+                }
+            }
+        } catch (Exception e) {
+            // Skip
+        }
+    }
+
+    private void validateUniqueConstraints(Table table) {
+        try {
+            Set<String> existingUks = getExistingUniqueConstraints(table.getName());
+            for (org.hibernate.mapping.UniqueKey uk : table.getUniqueKeys().values()) {
+                if (uk.getName() == null) continue;
+                if (!existingUks.contains(uk.getName().toUpperCase())) {
+                    String cols = uk.getColumns().stream()
+                            .map(Column::getName).collect(java.util.stream.Collectors.joining(","));
+                    mismatches.add(new SchemaMismatch(table.getName(), uk.getName(),
+                            "MISSING", cols, MismatchType.UNIQUE_MISSING));
+                }
+            }
+        } catch (Exception e) {
+            // Skip
+        }
+    }
+
+    private void validateIndexes(Table table) {
+        try {
+            Set<String> existingIndexes = getExistingIndexes(table.getName());
+            for (org.hibernate.mapping.Index idx : table.getIndexes().values()) {
+                if (idx.getName() == null) continue;
+                if (!existingIndexes.contains(idx.getName().toUpperCase())) {
+                    String cols = idx.getColumns().stream()
+                            .map(Column::getName).collect(java.util.stream.Collectors.joining(","));
+                    mismatches.add(new SchemaMismatch(table.getName(), idx.getName(),
+                            "MISSING", cols, MismatchType.INDEX_MISSING));
+                }
+            }
+        } catch (Exception e) {
+            // Skip
+        }
+    }
+
+    private Set<String> getExistingPrimaryKeyColumns(String tableName) throws Exception {
+        Set<String> pkCols = new LinkedHashSet<>();
+        DatabaseMetaData dbMeta = connection.getMetaData();
+        String catalog = isMysql ? connection.getCatalog() : null;
+        String schema = isMysql ? null : connection.getSchema();
+        try (ResultSet rs = dbMeta.getPrimaryKeys(catalog, schema, isMysql ? tableName : tableName.toUpperCase())) {
+            while (rs.next()) {
+                pkCols.add(rs.getString("COLUMN_NAME").toUpperCase());
+            }
+        }
+        return pkCols;
+    }
+
+    private Map<String, FkInfo> getExistingForeignKeyDetails(String tableName) throws Exception {
+        Map<String, FkInfo> fks = new HashMap<>();
+        DatabaseMetaData dbMeta = connection.getMetaData();
+        String catalog = isMysql ? connection.getCatalog() : null;
+        String schema = isMysql ? null : connection.getSchema();
+        try (ResultSet rs = dbMeta.getImportedKeys(catalog, schema, isMysql ? tableName : tableName.toUpperCase())) {
+            while (rs.next()) {
+                String fkName = rs.getString("FK_NAME");
+                if (fkName == null) continue;
+                String fkNameUpper = fkName.toUpperCase();
+                String fkCol = rs.getString("FKCOLUMN_NAME").toUpperCase();
+                String refTable = rs.getString("PKTABLE_NAME").toUpperCase();
+                String refCol = rs.getString("PKCOLUMN_NAME").toUpperCase();
+
+                FkInfo info = fks.computeIfAbsent(fkNameUpper, k -> new FkInfo());
+                info.refTable = refTable;
+                info.fkColumns = info.fkColumns.isEmpty() ? fkCol : info.fkColumns + "," + fkCol;
+                info.refColumns = info.refColumns.isEmpty() ? refCol : info.refColumns + "," + refCol;
+            }
+        }
+        return fks;
+    }
+
+    private static class FkInfo {
+        String fkColumns = "";
+        String refTable = "";
+        String refColumns = "";
+    }
+
+    private Set<String> getExistingUniqueConstraints(String tableName) throws Exception {
+        Set<String> uks = new HashSet<>();
+        DatabaseMetaData dbMeta = connection.getMetaData();
+        String catalog = isMysql ? connection.getCatalog() : null;
+        String schema = isMysql ? null : connection.getSchema();
+        try (ResultSet rs = dbMeta.getIndexInfo(catalog, schema, isMysql ? tableName : tableName.toUpperCase(), true, false)) {
+            while (rs.next()) {
+                String indexName = rs.getString("INDEX_NAME");
+                if (indexName != null) uks.add(indexName.toUpperCase());
+            }
+        }
+        return uks;
+    }
+
+    private Set<String> getExistingIndexes(String tableName) throws Exception {
+        Set<String> indexes = new HashSet<>();
+        DatabaseMetaData dbMeta = connection.getMetaData();
+        String catalog = isMysql ? connection.getCatalog() : null;
+        String schema = isMysql ? null : connection.getSchema();
+        try (ResultSet rs = dbMeta.getIndexInfo(catalog, schema, isMysql ? tableName : tableName.toUpperCase(), false, false)) {
+            while (rs.next()) {
+                String indexName = rs.getString("INDEX_NAME");
+                if (indexName != null) indexes.add(indexName.toUpperCase());
+            }
+        }
+        return indexes;
+    }
+
+    // ==================== DB VERIFICATION HELPERS ====================
 
     private boolean isActualEnumColumn(String tableName, String columnName) {
         try {
-            if (isMysql) {
-                return isActualEnumColumnMysql(tableName, columnName);
-            } else {
-                return isActualEnumColumnOracle(tableName, columnName);
-            }
+            String catalog = connection.getCatalog();
+            PreparedStatement ps = connection.prepareStatement(
+                    "SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?");
+            ps.setString(1, catalog);
+            ps.setString(2, tableName);
+            ps.setString(3, columnName);
+            ResultSet rs = ps.executeQuery();
+            boolean result = rs.next() && "enum".equalsIgnoreCase(rs.getString("DATA_TYPE"));
+            rs.close();
+            ps.close();
+            return result;
         } catch (Exception e) {
-            // If check fails, don't skip — report the mismatch
+            return false;
         }
-        return false;
-    }
-
-    private boolean isActualEnumColumnMysql(String tableName, String columnName) throws Exception {
-        String catalog = connection.getCatalog();
-        PreparedStatement ps = connection.prepareStatement(
-                "SELECT DATA_TYPE FROM INFORMATION_SCHEMA.COLUMNS WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? AND COLUMN_NAME = ?");
-        ps.setString(1, catalog);
-        ps.setString(2, tableName);
-        ps.setString(3, columnName);
-        ResultSet rs = ps.executeQuery();
-        boolean result = false;
-        if (rs.next()) {
-            result = "enum".equalsIgnoreCase(rs.getString("DATA_TYPE"));
-        }
-        rs.close();
-        ps.close();
-        return result;
-    }
-
-    private boolean isActualEnumColumnOracle(String tableName, String columnName) throws Exception {
-        // Oracle doesn't have native ENUM — check if column has a CHECK constraint simulating enum
-        PreparedStatement ps = connection.prepareStatement(
-                "SELECT DATA_TYPE FROM ALL_TAB_COLUMNS WHERE TABLE_NAME = UPPER(?) AND COLUMN_NAME = UPPER(?)");
-        ps.setString(1, tableName);
-        ps.setString(2, columnName);
-        ResultSet rs = ps.executeQuery();
-        boolean result = false;
-        if (rs.next()) {
-            String dataType = rs.getString("DATA_TYPE");
-            // In Oracle, enums are typically mapped as VARCHAR2 with CHECK constraints
-            // If Hibernate expects enum(...) but Oracle has VARCHAR2, it's a valid mapping
-            result = "VARCHAR2".equalsIgnoreCase(dataType) || "CHAR".equalsIgnoreCase(dataType);
-        }
-        rs.close();
-        ps.close();
-        return result;
     }
 
     private boolean isActualFloatColumn(String tableName, String columnName) {
@@ -290,11 +444,7 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
             ps.setString(1, tableName);
             ps.setString(2, columnName);
             ResultSet rs = ps.executeQuery();
-            boolean result = false;
-            if (rs.next()) {
-                // Oracle stores FLOAT as "FLOAT" in DATA_TYPE, NUMBER as "NUMBER"
-                result = "FLOAT".equalsIgnoreCase(rs.getString("DATA_TYPE"));
-            }
+            boolean result = rs.next() && "FLOAT".equalsIgnoreCase(rs.getString("DATA_TYPE"));
             rs.close();
             ps.close();
             return result;
@@ -303,25 +453,28 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
         }
     }
 
+    // ==================== SEQUENCES ====================
+
     @Override
     protected void validateSequence(Sequence sequence, SequenceInformation sequenceInformation) {
+        String seqName = sequence.getName().getSequenceName().getText();
         if (sequenceInformation == null) {
-            mismatches.add(new SchemaMismatch(SEQUENCE_TABLE, sequence.getName().getSequenceName().getText(), MISSING, EXISTS));
+            mismatches.add(new SchemaMismatch("SEQUENCE", seqName, "MISSING", "EXISTS", MismatchType.SEQUENCE_MISSING));
         } else {
             if (sequenceInformation.getIncrementValue() != null &&
                     sequenceInformation.getIncrementValue().intValue() > 0 &&
                     sequence.getIncrementSize() != sequenceInformation.getIncrementValue().intValue()) {
-                mismatches.add(new SchemaMismatch(SEQUENCE_TABLE,
-                        sequence.getName().getSequenceName().getText() + INCREMENT_SUFFIX,
+                mismatches.add(new SchemaMismatch("SEQUENCE", seqName,
                         String.valueOf(sequenceInformation.getIncrementValue()),
-                        String.valueOf(sequence.getIncrementSize())));
+                        String.valueOf(sequence.getIncrementSize()),
+                        MismatchType.SEQUENCE_INCREMENT_MISMATCH));
             }
             if (sequenceInformation.getStartValue() != null &&
                     !sequenceInformation.getStartValue().equals(sequence.getInitialValue())) {
-                mismatches.add(new SchemaMismatch(SEQUENCE_TABLE,
-                        sequence.getName().getSequenceName().getText() + START_SUFFIX,
+                mismatches.add(new SchemaMismatch("SEQUENCE", seqName,
                         String.valueOf(sequenceInformation.getStartValue()),
-                        String.valueOf(sequence.getInitialValue())));
+                        String.valueOf(sequence.getInitialValue()),
+                        MismatchType.SEQUENCE_START_MISMATCH));
             }
         }
     }

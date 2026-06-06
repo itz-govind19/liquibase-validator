@@ -2,27 +2,18 @@ package com.validator;
 
 public class SchemaMismatch {
 
-    public String table;
-    public String column;
-    public String found;
-    public String expected;
-    public String nullable;
-    public String defaultValue;
+    private String table;
+    private String column;
+    private String found;
+    private String expected;
+    private MismatchType mismatchType;
 
-    public SchemaMismatch(String table, String column, String found, String expected) {
+    public SchemaMismatch(String table, String column, String found, String expected, MismatchType mismatchType) {
         this.table = table;
         this.column = column;
         this.found = found;
         this.expected = expected;
-    }
-
-    public SchemaMismatch(String table, String column, String found, String expected, String nullable, String defaultValue) {
-        this.table = table;
-        this.column = column;
-        this.found = found;
-        this.expected = expected;
-        this.nullable = nullable;
-        this.defaultValue = defaultValue;
+        this.mismatchType = mismatchType;
     }
 
     public SchemaMismatch() {}
@@ -35,16 +26,15 @@ public class SchemaMismatch {
     public void setFound(String found) { this.found = found; }
     public String getExpected() { return expected; }
     public void setExpected(String expected) { this.expected = expected; }
-    public String getNullable() { return nullable; }
-    public void setNullable(String nullable) { this.nullable = nullable; }
-    public String getDefaultValue() { return defaultValue; }
-    public void setDefaultValue(String defaultValue) { this.defaultValue = defaultValue; }
+    public MismatchType getMismatchType() { return mismatchType; }
+    public void setMismatchType(MismatchType mismatchType) { this.mismatchType = mismatchType; }
 
     public String key() { return table + "." + column; }
 
     @Override
     public String toString() {
         return "SchemaMismatch{table='" + table + "', column='" + column +
-                "', found='" + found + "', expected='" + expected + "'}";
+                "', found='" + found + "', expected='" + expected +
+                "', type=" + mismatchType + "}";
     }
 }

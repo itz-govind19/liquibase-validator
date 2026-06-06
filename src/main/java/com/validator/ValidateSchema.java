@@ -78,21 +78,17 @@ public class ValidateSchema {
 
         List<SchemaMismatch> validRecords = SchemaReportReader.getValidRecords(mismatches);
         List<SchemaMismatch> filtered = validRecords.stream()
-                .filter(m -> !(m.getColumn().contains("_LENGTH") || m.getColumn().contains("_PRECISION")
-                        || m.getColumn().contains("_SCALE") || m.getColumn().contains("_NULLABLE")
-                        || m.getColumn().contains("_INCREMENT") || m.getColumn().contains("_START")))
+                .filter(m -> !(m.getMismatchType().equals(MismatchType.PRECISION_MISMATCH)))
                 .collect(Collectors.toList());
 
         System.out.println("\u2717 Mismatches found: " + filtered.size());
 
-
-
         if (dbType.equalsIgnoreCase("mysql")) {
             SchemaReportReader.writeJson(filtered, get("mysql-report.file"));
-            SchemaReportReader.writeChangesetForMysql(filtered, dbType, get("mysql-changeset.file"), metadata);
+            ChangesetGenerator.generate(filtered, metadata, dbType, get("mysql-changeset.file"));
         } else {
             SchemaReportReader.writeJson(filtered, get("oracle-report.file"));
-            SchemaReportReader.writeChangesetForOracle(filtered, dbType, get("oracle-changeset.file"), metadata);
+            ChangesetGenerator.generate(filtered, metadata, dbType, get("oracle-changeset.file"));
         }
     }
 

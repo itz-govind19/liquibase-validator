@@ -25,13 +25,7 @@ public class SchemaReportReader {
 
     public static List<SchemaMismatch> getValidRecords(List<SchemaMismatch> list) {
         if (list == null || list.isEmpty()) return list;
-        return list.stream().filter(m -> !isIgnorableValue(m.getFound())).collect(Collectors.toList());
-    }
-
-    private static boolean isIgnorableValue(String value) {
-        if (value == null) return false;
-        return value.equalsIgnoreCase("19") || value.equalsIgnoreCase("TRUE") ||
-                value.equalsIgnoreCase("FALSE") || value.equalsIgnoreCase("0") || value.equalsIgnoreCase("26");
+        return list;
     }
 
     public static void writeJson(List<SchemaMismatch> list, String reportFile) {
@@ -39,8 +33,8 @@ public class SchemaReportReader {
             fw.write("[\n");
             for (int i = 0; i < list.size(); i++) {
                 SchemaMismatch m = list.get(i);
-                fw.write(String.format("  {\"table\":\"%s\",\"column\":\"%s\",\"found\":\"%s\",\"expected\":\"%s\"}",
-                        m.table, m.column, m.found, m.expected));
+                fw.write(String.format("  {\"table\":\"%s\",\"column\":\"%s\",\"found\":\"%s\",\"expected\":\"%s\",\"type\":\"%s\"}",
+                        m.getTable(), m.getColumn(), m.getFound(), m.getExpected(), m.getMismatchType()));
                 if (i < list.size() - 1) fw.write(",");
                 fw.write("\n");
             }
@@ -50,7 +44,7 @@ public class SchemaReportReader {
             throw new RuntimeException("Error writing JSON report: " + e.getMessage(), e);
         }
         for (SchemaMismatch m : list) {
-            System.out.println(m.table + "." + m.column + " | FOUND=" + m.found + " | EXPECTED=" + m.expected);
+            System.out.println(m.getTable() + "." + m.getColumn() + " | FOUND=" + m.getFound() + " | EXPECTED=" + m.getExpected() + " | TYPE=" + m.getMismatchType());
         }
     }
 
