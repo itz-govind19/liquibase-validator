@@ -132,9 +132,10 @@ public class ValidateSchema {
         try {
             File classesDir = new File(entityClassesDir);
             List<URL> urls = new ArrayList<>();
-            if (classesDir.getName().endsWith(".jar")) {
-                // For Spring Boot fat JARs, add both root and BOOT-INF/classes/
-                urls.add(new URL("jar:" + classesDir.toURI().toURL() + "!/BOOT-INF/classes/"));
+            if (classesDir.getName().endsWith(".jar") || classesDir.getName().endsWith(".war")) {
+                // For Spring Boot fat JARs or WAR files
+                String classesPrefix = classesDir.getName().endsWith(".war") ? "WEB-INF/classes/" : "BOOT-INF/classes/";
+                urls.add(new URL("jar:" + classesDir.toURI().toURL() + "!/" + classesPrefix));
                 urls.add(classesDir.toURI().toURL());
             } else {
                 urls.add(classesDir.toURI().toURL());
@@ -161,7 +162,7 @@ public class ValidateSchema {
             MetadataSources metadataSources = new MetadataSources(serviceRegistry);
 
             Set<Class<?>> entities;
-            if (classesDir.getName().endsWith(".jar")) {
+            if (classesDir.getName().endsWith(".jar") || classesDir.getName().endsWith(".war")) {
                 entities = scanEntitiesFromJar(classesDir, entityPackage, classLoader);
             } else {
                 Reflections reflections = new Reflections(
@@ -221,13 +222,14 @@ public class ValidateSchema {
             while (entries.hasMoreElements()) {
                 JarEntry entry = entries.nextElement();
                 String name = entry.getName();
-                // Strip Spring Boot fat JAR prefix
+                // Strip Spring Boot fat JAR or WAR prefix
                 if (name.startsWith("BOOT-INF/classes/")) {
                     name = name.substring("BOOT-INF/classes/".length());
+                } else if (name.startsWith("WEB-INF/classes/")) {
+                    name = name.substring("WEB-INF/classes/".length());
                 }
                 if (name.endsWith(".class") && name.contains(packagePath)) {
                     String className = name.replace('/', '.').replace(".class", "");
-                    System.out.println("class loaded from jar:: "+ className);
                     try {
                         Class<?> cls = classLoader.loadClass(className);
                         if (cls.isAnnotationPresent(Entity.class)) {

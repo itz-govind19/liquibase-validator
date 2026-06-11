@@ -148,6 +148,12 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
                 String key = table.getName() + "." + column.getName();
                 if (ignored.contains(key)) continue;
 
+                // Oracle stores FLOAT as NUMBER internally — skip type/length/precision checks for float columns
+                if (!isMysql && isOracleFloatEquivalent(table.getName(), column, columnInfo, metadata)) {
+                    validateColumnNullability(table, column, columnInfo);
+                    continue;
+                }
+
                 validateColumnType(table, column, columnInfo, metadata, dialect);
                 validateColumnLength(table, column, columnInfo, metadata, dialect);
                 validateColumnNullability(table, column, columnInfo);
@@ -229,12 +235,17 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
     private void validateColumnNullability(Table table, Column column, ColumnInformation columnInfo) {
         boolean columnNullable = column.isNullable();
         TruthValue dbNullable = columnInfo.getNullable();
-        if (columnNullable != (dbNullable == TruthValue.TRUE) && dbNullable != TruthValue.UNKNOWN) {
-            String foundNullable = (dbNullable == TruthValue.TRUE) ? "true" : "false";
-            String expectedNullable = columnNullable ? "true" : "false";
+        // Only report when DB says NOT NULL but JPA expects nullable (safe to relax)
+        // Skip when JPA says NOT NULL but DB is nullable — this is application-level enforcement only
+        // Adding NOT NULL to a populated column with existing NULLs will fail, so don't report it
+        if (dbNullable == TruthValue.UNKNOWN) return;
+        boolean dbIsNullable = (dbNullable == TruthValue.TRUE);
+        if (!dbIsNullable && columnNullable) {
+            // DB is NOT NULL but JPA expects nullable — report this (DB is stricter than expected)
             mismatches.add(new SchemaMismatch(table.getName(), column.getName(),
-                    foundNullable, expectedNullable, MismatchType.NULLABLE_MISMATCH));
+                    "false", "true", MismatchType.NULLABLE_MISMATCH));
         }
+        // If JPA says NOT NULL but DB is nullable — skip (application-level constraint, not schema issue)
     }
 
     // ==================== CONSTRAINT VALIDATION ====================
@@ -333,13 +344,23 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
     private void validateIndexes(Table table) {
         try {
             Set<String> existingIndexes = getExistingIndexes(table.getName());
+            if (existingIndexes.isEmpty()) {
+                // Could not retrieve indexes (schema/catalog issue) — skip to avoid false positives
+                return;
+            }
             for (org.hibernate.mapping.Index idx : table.getIndexes().values()) {
                 if (idx.getName() == null) continue;
                 if (!existingIndexes.contains(idx.getName().toUpperCase())) {
-                    String cols = idx.getColumns().stream()
-                            .map(Column::getName).collect(java.util.stream.Collectors.joining(","));
-                    mismatches.add(new SchemaMismatch(table.getName(), idx.getName(),
-                            "MISSING", cols, MismatchType.INDEX_MISSING));
+                    // Index name not found — check if equivalent index exists by same columns
+                    List<String> expectedCols = idx.getColumns().stream()
+                            .map(c -> c.getName().toUpperCase()).collect(java.util.stream.Collectors.toList());
+                    boolean equivalentExists = indexExistsByColumns(table.getName(), expectedCols);
+                    if (!equivalentExists) {
+                        String cols = idx.getColumns().stream()
+                                .map(Column::getName).collect(java.util.stream.Collectors.joining(","));
+                        mismatches.add(new SchemaMismatch(table.getName(), idx.getName(),
+                                "MISSING", cols, MismatchType.INDEX_MISSING));
+                    }
                 }
             }
         } catch (Exception e) {
@@ -349,12 +370,40 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
 
     private Set<String> getExistingPrimaryKeyColumns(String tableName) throws Exception {
         Set<String> pkCols = new LinkedHashSet<>();
-        DatabaseMetaData dbMeta = connection.getMetaData();
-        String catalog = isMysql ? connection.getCatalog() : null;
-        String schema = isMysql ? null : connection.getSchema();
-        try (ResultSet rs = dbMeta.getPrimaryKeys(catalog, schema, isMysql ? tableName : tableName.toUpperCase())) {
-            while (rs.next()) {
-                pkCols.add(rs.getString("COLUMN_NAME").toUpperCase());
+        if (isMysql) {
+            DatabaseMetaData dbMeta = connection.getMetaData();
+            try (ResultSet rs = dbMeta.getPrimaryKeys(connection.getCatalog(), null, tableName)) {
+                while (rs.next()) {
+                    pkCols.add(rs.getString("COLUMN_NAME").toUpperCase());
+                }
+            }
+        } else {
+            // Oracle: query directly
+            try (PreparedStatement ps = connection.prepareStatement(
+                    "SELECT cc.COLUMN_NAME FROM ALL_CONSTRAINTS c " +
+                            "JOIN ALL_CONS_COLUMNS cc ON c.CONSTRAINT_NAME = cc.CONSTRAINT_NAME AND c.OWNER = cc.OWNER " +
+                            "WHERE c.TABLE_NAME = UPPER(?) AND c.CONSTRAINT_TYPE = 'P' " +
+                            "AND c.OWNER = SYS_CONTEXT('USERENV','CURRENT_SCHEMA') ORDER BY cc.POSITION")) {
+                ps.setString(1, tableName);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        pkCols.add(rs.getString("COLUMN_NAME").toUpperCase());
+                    }
+                }
+            }
+            // Fallback: try USER_CONSTRAINTS if ALL_CONSTRAINTS with schema filter returned nothing
+            if (pkCols.isEmpty()) {
+                try (PreparedStatement ps = connection.prepareStatement(
+                        "SELECT cc.COLUMN_NAME FROM USER_CONSTRAINTS c " +
+                                "JOIN USER_CONS_COLUMNS cc ON c.CONSTRAINT_NAME = cc.CONSTRAINT_NAME " +
+                                "WHERE c.TABLE_NAME = UPPER(?) AND c.CONSTRAINT_TYPE = 'P' ORDER BY cc.POSITION")) {
+                    ps.setString(1, tableName);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            pkCols.add(rs.getString("COLUMN_NAME").toUpperCase());
+                        }
+                    }
+                }
             }
         }
         return pkCols;
@@ -362,22 +411,74 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
 
     private Map<String, FkInfo> getExistingForeignKeyDetails(String tableName) throws Exception {
         Map<String, FkInfo> fks = new HashMap<>();
-        DatabaseMetaData dbMeta = connection.getMetaData();
-        String catalog = isMysql ? connection.getCatalog() : null;
-        String schema = isMysql ? null : connection.getSchema();
-        try (ResultSet rs = dbMeta.getImportedKeys(catalog, schema, isMysql ? tableName : tableName.toUpperCase())) {
-            while (rs.next()) {
-                String fkName = rs.getString("FK_NAME");
-                if (fkName == null) continue;
-                String fkNameUpper = fkName.toUpperCase();
-                String fkCol = rs.getString("FKCOLUMN_NAME").toUpperCase();
-                String refTable = rs.getString("PKTABLE_NAME").toUpperCase();
-                String refCol = rs.getString("PKCOLUMN_NAME").toUpperCase();
+        if (isMysql) {
+            DatabaseMetaData dbMeta = connection.getMetaData();
+            try (ResultSet rs = dbMeta.getImportedKeys(connection.getCatalog(), null, tableName)) {
+                while (rs.next()) {
+                    String fkName = rs.getString("FK_NAME");
+                    if (fkName == null) continue;
+                    String fkNameUpper = fkName.toUpperCase();
+                    String fkCol = rs.getString("FKCOLUMN_NAME").toUpperCase();
+                    String refTable = rs.getString("PKTABLE_NAME").toUpperCase();
+                    String refCol = rs.getString("PKCOLUMN_NAME").toUpperCase();
 
-                FkInfo info = fks.computeIfAbsent(fkNameUpper, k -> new FkInfo());
-                info.refTable = refTable;
-                info.fkColumns = info.fkColumns.isEmpty() ? fkCol : info.fkColumns + "," + fkCol;
-                info.refColumns = info.refColumns.isEmpty() ? refCol : info.refColumns + "," + refCol;
+                    FkInfo info = fks.computeIfAbsent(fkNameUpper, k -> new FkInfo());
+                    info.refTable = refTable;
+                    info.fkColumns = info.fkColumns.isEmpty() ? fkCol : info.fkColumns + "," + fkCol;
+                    info.refColumns = info.refColumns.isEmpty() ? refCol : info.refColumns + "," + refCol;
+                }
+            }
+        } else {
+            // Oracle: query directly — use R_OWNER to join referenced constraint across schemas
+            try (PreparedStatement ps = connection.prepareStatement(
+                    "SELECT c.CONSTRAINT_NAME, cc.COLUMN_NAME, rc.TABLE_NAME AS REF_TABLE, rcc.COLUMN_NAME AS REF_COLUMN " +
+                            "FROM ALL_CONSTRAINTS c " +
+                            "JOIN ALL_CONS_COLUMNS cc ON c.CONSTRAINT_NAME = cc.CONSTRAINT_NAME AND c.OWNER = cc.OWNER " +
+                            "JOIN ALL_CONSTRAINTS rc ON c.R_CONSTRAINT_NAME = rc.CONSTRAINT_NAME AND c.R_OWNER = rc.OWNER " +
+                            "JOIN ALL_CONS_COLUMNS rcc ON rc.CONSTRAINT_NAME = rcc.CONSTRAINT_NAME AND rc.OWNER = rcc.OWNER AND cc.POSITION = rcc.POSITION " +
+                            "WHERE c.CONSTRAINT_TYPE = 'R' AND c.TABLE_NAME = UPPER(?) " +
+                            "AND c.OWNER = SYS_CONTEXT('USERENV','CURRENT_SCHEMA') " +
+                            "ORDER BY c.CONSTRAINT_NAME, cc.POSITION")) {
+                ps.setString(1, tableName);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        String fkName = rs.getString("CONSTRAINT_NAME").toUpperCase();
+                        String fkCol = rs.getString("COLUMN_NAME").toUpperCase();
+                        String refTable = rs.getString("REF_TABLE").toUpperCase();
+                        String refCol = rs.getString("REF_COLUMN").toUpperCase();
+
+                        FkInfo info = fks.computeIfAbsent(fkName, k -> new FkInfo());
+                        info.refTable = refTable;
+                        info.fkColumns = info.fkColumns.isEmpty() ? fkCol : info.fkColumns + "," + fkCol;
+                        info.refColumns = info.refColumns.isEmpty() ? refCol : info.refColumns + "," + refCol;
+                    }
+                }
+            }
+            // Fallback: if no FKs found with current schema, try USER_CONSTRAINTS (owned by current user)
+            if (fks.isEmpty()) {
+                try (PreparedStatement ps = connection.prepareStatement(
+                        "SELECT c.CONSTRAINT_NAME, cc.COLUMN_NAME, rc.TABLE_NAME AS REF_TABLE, rcc.COLUMN_NAME AS REF_COLUMN " +
+                                "FROM USER_CONSTRAINTS c " +
+                                "JOIN USER_CONS_COLUMNS cc ON c.CONSTRAINT_NAME = cc.CONSTRAINT_NAME " +
+                                "JOIN ALL_CONSTRAINTS rc ON c.R_CONSTRAINT_NAME = rc.CONSTRAINT_NAME AND c.R_OWNER = rc.OWNER " +
+                                "JOIN ALL_CONS_COLUMNS rcc ON rc.CONSTRAINT_NAME = rcc.CONSTRAINT_NAME AND rc.OWNER = rcc.OWNER AND cc.POSITION = rcc.POSITION " +
+                                "WHERE c.CONSTRAINT_TYPE = 'R' AND c.TABLE_NAME = UPPER(?) " +
+                                "ORDER BY c.CONSTRAINT_NAME, cc.POSITION")) {
+                    ps.setString(1, tableName);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            String fkName = rs.getString("CONSTRAINT_NAME").toUpperCase();
+                            String fkCol = rs.getString("COLUMN_NAME").toUpperCase();
+                            String refTable = rs.getString("REF_TABLE").toUpperCase();
+                            String refCol = rs.getString("REF_COLUMN").toUpperCase();
+
+                            FkInfo info = fks.computeIfAbsent(fkName, k -> new FkInfo());
+                            info.refTable = refTable;
+                            info.fkColumns = info.fkColumns.isEmpty() ? fkCol : info.fkColumns + "," + fkCol;
+                            info.refColumns = info.refColumns.isEmpty() ? refCol : info.refColumns + "," + refCol;
+                        }
+                    }
+                }
             }
         }
         return fks;
@@ -391,13 +492,57 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
 
     private Set<String> getExistingUniqueConstraints(String tableName) throws Exception {
         Set<String> uks = new HashSet<>();
-        DatabaseMetaData dbMeta = connection.getMetaData();
-        String catalog = isMysql ? connection.getCatalog() : null;
-        String schema = isMysql ? null : connection.getSchema();
-        try (ResultSet rs = dbMeta.getIndexInfo(catalog, schema, isMysql ? tableName : tableName.toUpperCase(), true, false)) {
-            while (rs.next()) {
-                String indexName = rs.getString("INDEX_NAME");
-                if (indexName != null) uks.add(indexName.toUpperCase());
+        if (isMysql) {
+            DatabaseMetaData dbMeta = connection.getMetaData();
+            try (ResultSet rs = dbMeta.getIndexInfo(connection.getCatalog(), null, tableName, true, false)) {
+                while (rs.next()) {
+                    String indexName = rs.getString("INDEX_NAME");
+                    if (indexName != null) uks.add(indexName.toUpperCase());
+                }
+            }
+        } else {
+            // Oracle: query ALL_CONSTRAINTS for unique constraints
+            try (PreparedStatement ps = connection.prepareStatement(
+                    "SELECT CONSTRAINT_NAME FROM ALL_CONSTRAINTS WHERE TABLE_NAME = UPPER(?) " +
+                            "AND CONSTRAINT_TYPE = 'U' AND OWNER = SYS_CONTEXT('USERENV','CURRENT_SCHEMA')")) {
+                ps.setString(1, tableName);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        uks.add(rs.getString("CONSTRAINT_NAME").toUpperCase());
+                    }
+                }
+            }
+            // Also include unique indexes
+            try (PreparedStatement ps = connection.prepareStatement(
+                    "SELECT INDEX_NAME FROM ALL_INDEXES WHERE TABLE_NAME = UPPER(?) " +
+                            "AND UNIQUENESS = 'UNIQUE' AND OWNER = SYS_CONTEXT('USERENV','CURRENT_SCHEMA')")) {
+                ps.setString(1, tableName);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        uks.add(rs.getString("INDEX_NAME").toUpperCase());
+                    }
+                }
+            }
+            // Fallback: try USER_CONSTRAINTS if nothing found
+            if (uks.isEmpty()) {
+                try (PreparedStatement ps = connection.prepareStatement(
+                        "SELECT CONSTRAINT_NAME FROM USER_CONSTRAINTS WHERE TABLE_NAME = UPPER(?) AND CONSTRAINT_TYPE = 'U'")) {
+                    ps.setString(1, tableName);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            uks.add(rs.getString("CONSTRAINT_NAME").toUpperCase());
+                        }
+                    }
+                }
+                try (PreparedStatement ps = connection.prepareStatement(
+                        "SELECT INDEX_NAME FROM USER_INDEXES WHERE TABLE_NAME = UPPER(?) AND UNIQUENESS = 'UNIQUE'")) {
+                    ps.setString(1, tableName);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            uks.add(rs.getString("INDEX_NAME").toUpperCase());
+                        }
+                    }
+                }
             }
         }
         return uks;
@@ -406,15 +551,61 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
     private Set<String> getExistingIndexes(String tableName) throws Exception {
         Set<String> indexes = new HashSet<>();
         DatabaseMetaData dbMeta = connection.getMetaData();
-        String catalog = isMysql ? connection.getCatalog() : null;
-        String schema = isMysql ? null : connection.getSchema();
-        try (ResultSet rs = dbMeta.getIndexInfo(catalog, schema, isMysql ? tableName : tableName.toUpperCase(), false, false)) {
-            while (rs.next()) {
-                String indexName = rs.getString("INDEX_NAME");
-                if (indexName != null) indexes.add(indexName.toUpperCase());
+        if (isMysql) {
+            try (ResultSet rs = dbMeta.getIndexInfo(connection.getCatalog(), null, tableName, false, false)) {
+                while (rs.next()) {
+                    String indexName = rs.getString("INDEX_NAME");
+                    if (indexName != null) indexes.add(indexName.toUpperCase());
+                }
+            }
+        } else {
+            // Oracle: query ALL_INDEXES directly to avoid schema mismatch issues with DatabaseMetaData
+            try (PreparedStatement ps = connection.prepareStatement(
+                    "SELECT INDEX_NAME FROM ALL_INDEXES WHERE TABLE_NAME = UPPER(?) AND OWNER = SYS_CONTEXT('USERENV','CURRENT_SCHEMA')")) {
+                ps.setString(1, tableName);
+                try (ResultSet rs = ps.executeQuery()) {
+                    while (rs.next()) {
+                        indexes.add(rs.getString("INDEX_NAME").toUpperCase());
+                    }
+                }
+            }
+            // Fallback: try USER_INDEXES if nothing found
+            if (indexes.isEmpty()) {
+                try (PreparedStatement ps = connection.prepareStatement(
+                        "SELECT INDEX_NAME FROM USER_INDEXES WHERE TABLE_NAME = UPPER(?)")) {
+                    ps.setString(1, tableName);
+                    try (ResultSet rs = ps.executeQuery()) {
+                        while (rs.next()) {
+                            indexes.add(rs.getString("INDEX_NAME").toUpperCase());
+                        }
+                    }
+                }
             }
         }
         return indexes;
+    }
+
+    private boolean indexExistsByColumns(String tableName, List<String> expectedColumns) throws Exception {
+        if (isMysql) return false; // fallback for mysql — name match is sufficient
+        // Oracle: check if any index on this table covers the same columns in same order
+        try (PreparedStatement ps = connection.prepareStatement(
+                "SELECT INDEX_NAME, COLUMN_NAME, COLUMN_POSITION FROM ALL_IND_COLUMNS " +
+                        "WHERE TABLE_NAME = UPPER(?) AND INDEX_OWNER = SYS_CONTEXT('USERENV','CURRENT_SCHEMA') " +
+                        "ORDER BY INDEX_NAME, COLUMN_POSITION")) {
+            ps.setString(1, tableName);
+            try (ResultSet rs = ps.executeQuery()) {
+                Map<String, List<String>> indexCols = new LinkedHashMap<>();
+                while (rs.next()) {
+                    String idxName = rs.getString("INDEX_NAME");
+                    String colName = rs.getString("COLUMN_NAME").toUpperCase();
+                    indexCols.computeIfAbsent(idxName, k -> new ArrayList<>()).add(colName);
+                }
+                for (List<String> cols : indexCols.values()) {
+                    if (cols.equals(expectedColumns)) return true;
+                }
+            }
+        }
+        return false;
     }
 
     // ==================== DB VERIFICATION HELPERS ====================
@@ -451,6 +642,23 @@ public class SchemaValidatorImpl extends AbstractSchemaValidator {
         } catch (Exception e) {
             return false;
         }
+    }
+
+    /**
+     * Oracle stores FLOAT(n) as NUMBER(126,-127) internally.
+     * JDBC reports the type as NUMBER with precision=126, scale=-127.
+     * If JPA expects float and the DB actually has FLOAT, they are equivalent — skip all type/precision checks.
+     */
+    private boolean isOracleFloatEquivalent(String tableName, Column column, ColumnInformation columnInfo, Metadata metadata) {
+        String expectedType = column.getSqlType(metadata);
+        if (expectedType == null) return false;
+        String expectedLower = expectedType.toLowerCase().trim();
+        String foundType = columnInfo.getTypeName().toLowerCase().trim();
+        // JPA expects float but JDBC reports number — check if DB actually has FLOAT
+        if (expectedLower.startsWith("float") && foundType.equals("number")) {
+            return isActualFloatColumn(tableName, column.getName());
+        }
+        return false;
     }
 
     // ==================== SEQUENCES ====================
